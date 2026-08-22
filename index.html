@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <title>Table Tennis — Sound Effects with Volume Controls</title>
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <style>
+    /* Page background image stretched to window size */
+    html, body {
+      height: 100%;
+      margin: 0;
+    }
+    body {
+      background-image: url("https://raw.githubusercontent.com/https-deeplearning-ai/lc-build-with-andrew-platform/main/img/tabletennis43.jpg");
+      background-repeat: no-repeat;
+      background-position: center;
+      background-size: 100% 100%;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial;
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+      color: #e6f0ff;
+    }
+
+    :root{
+      --accent:#2a6fdb;
+      --text:#e6f0ff;
+    }
+
+    .wrap{
+      max-width:980px;
+      margin:18px auto;
+      display:flex;
+      flex-direction:column;
+      gap:12px;
+      padding:8px;
+      box-sizing:border-box;
+      background: rgba(2,6,12,0.18);
+      border-radius: 10px;
+      backdrop-filter: blur(3px);
+    }
+
+    /* Top controls row */
+    .top {
+      display:flex;
+      gap:12px;
+      align-items:center;
+      justify-content:space-between;
+      flex-wrap:wrap;
+    }
+    .left-controls, .right-controls { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+    .group {
+      background:rgba(255,255,255,0.03);
+      padding:8px;
+      border-radius:8px;
+      display:flex;
+      gap:8px;
+      align-items:center;
+    }
+    .group label { font-size:14px; color:#cfe0ff; display:flex; gap:6px; align-items:center; cursor:pointer; }
+    input[type="radio"] { transform:scale(1.05); }
+    input[type="number"] {
+      width:78px;
+      padding:6px 8px;
+      border-radius:6px;
+      border:none;
+      background:rgba(255,255,255,0.03);
+      color:var(--text);
+      font-size:14px;
+    }
+    button {
+      background:var(--accent); color:#fff; border:none; padding:8px 12px; border-radius:6px; cursor:pointer; font-size:14px;
+    }
+    button:active{transform:translateY(1px);}
+    .small { font-size:13px; color:#b8d1ff; }
+
+    /* Range slider style */
+    .vol-group { display:flex; gap:8px; align-items:center; }
+    input[type="range"] { width:140px; }
+
+    /* Canvas center */
+    .canvas-wrap {
+      display:flex;
+      justify-content:center;
+      align-items:center;
+    }
+    canvas {
+      width:100%;
+      max-width:940px;
+      height:auto;
+      border:4px solid var(--accent);
+      box-shadow:0 6px 16px rgba(0,0,0,0.6);
+      display:block;
+      background: transparent; /* actual playground color drawn on canvas by script */
+    }
+
+    /* Bottom row */
+    .bottom {
+      display:flex;
+      justify-content:space-between;
+      align-items:center;
+      gap:10px;
+      flex-wrap:wrap;
+    }
+    .score { font-size:18px; font-weight:700; color:var(--text); }
+    .status { font-size:14px; color:#cfe0ff; }
+
+    @media (max-width:720px){
+      .top { gap:8px; }
+      .group { padding:6px; }
+      input[type="number"] { width:64px; }
+      input[type="range"] { width:110px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="top">
+      <div class="left-controls">
+        <div class="group" role="radiogroup" aria-label="Difficulty">
+          <label><input type="radio" name="diff" value="easy">Easy</label>
+          <label><input type="radio" name="diff" value="medium" checked>Medium</label>
+          <label><input type="radio" name="diff" value="hard">Hard</label>
+        </div>
+
+        <div class="group">
+          <label class="small">Points to win
+            <input id="pointsToWin" type="number" min="1" max="50" value="10" />
+          </label>
+        </div>
+
+        <div class="group">
+          <button id="startBtn">Start</button>
+          <button id="resetBtn">Reset Scores</button>
+          <button id="toggleAI">Toggle AI</button>
+        </div>
+      </div>
+
+      <div class="right-controls">
+        <div class="small">Controls: Up / Down arrows</div>
+        <div class="small">Press Space to Start / Pause</div>
+      </div>
+    </div>
+
+    <div class="top" style="gap:18px;">
+      <!-- Sound controls row (kept near top so everything is visible at once) -->
+      <div class="group vol-group">
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <div style="font-size:13px;color:#cfe0ff;">Paddle hit volume <span id="paddleVolLabel">80%</span></div>
+          <input id="paddleVol" type="range" min="0" max="100" value="80" />
+        </div>
+      </div>
+
+      <div class="group vol-group">
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <div style="font-size:13px;color:#cfe0ff;">Wall hit volume <span id="wallVolLabel">60%</span></div>
+          <input id="wallVol" type="range" min="0" max="100" value="60" />
+        </div>
+      </div>
+
+      <div class="group vol-group">
+        <div style="display:flex;flex-direction:column;gap:4px;">
+          <div style="font-size:13px;color:#cfe0ff;">Master volume <span id="masterVolLabel">90%</span></div>
+          <input id="masterVol" type="range" min="0" max="100" value="90" />
+        </div>
+      </div>
+
+      <div class="small" style="margin-left:auto;color:#ffd;">Note: audio will start after a user gesture (Start / volume change)</div>
+    </div>
+
+    <div class="canvas-wrap">
+      <canvas id="game" width="900" height="520"></canvas>
+    </div>
+
+    <div class="bottom">
+      <div class="score" id="scoreText">Player: 0 — Computer: 0</div>
+      <div class="status" id="statusText">Difficulty: Medium • First to 10 wins • AI: On</div>
+    </div>
+  </div>
+
+  <script>
+  // Table Tennis with sound effects (paddle hit & wall hit) and adjustable volumes.
+  // Colors: green playground, beige paddles, white ball.
+  // Sound uses Web Audio API; nodes are created on first user gesture.
+
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  const WIDTH = canvas.width, HEIGHT = canvas.height;
+
+  // DOM refs
+  const scoreText = document.getElementById('scoreText');
+  const statusText = document.getElementById('statusText');
+  const startBtn = document.getElementById('startBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const toggleAIbtn = document.getElementById('toggleAI');
+  const pointsInput = document.getElementById('pointsToWin');
+  const diffRadios = Array.from(document.querySelectorAll('input[name="diff"]'));
+
+  const paddleVolEl = document.getElementById('paddleVol');
+  const wallVolEl = document.getElementById('wallVol');
+  const masterVolEl = document.getElementById('masterVol');
+  const paddleVolLabel = document.getElementById('paddleVolLabel');
+  const wallVolLabel = document.getElementById('wallVolLabel');
+  const masterVolLabel = document.getElementById('masterVolLabel');
+
+  // Game constants
+  const paddleWidth = 12;
+  const paddleHeight = 100;
+  const paddleSpeed = 7;
+  const ballRadius = 8;
+  const speedIncrease = 0.25;
+
+  // Visual colors
+  const playgroundGreen = '#1e7a3a';
+  const paddleBeige = '#f5e0b7';
+  const ballWhite = '#ffffff';
+
+  // Difficulty-adjustable values
+  let initialBallSpeed = 5.0;
+  let aiMaxSpeed = 5.0;
+
+  // State
+  let playerScore = 0, computerScore = 0;
+  let isRunning = false, aiEnabled = true, gameOver = false;
+  let pointsToWin = parseInt(pointsInput.value,10) || 10;
+  let winnerName = '';
+
+  // Game objects
+  const player = { x:16, y:(HEIGHT-paddleHeight)/2, width:paddleWidth, height:paddleHeight, dy:0 };
+  const computer = { x:WIDTH-paddleWidth-16, y:(HEIGHT-paddleHeight)/2, width:paddleWidth, height:paddleHeight, dy:0 };
+  const ball = { x:WIDTH/2, y:HEIGHT/2, vx:initialBallSpeed, vy:0, speed:initialBallSpeed, radius:ballRadius };
+
+  // Input handling
+  const keys = { ArrowUp:false, ArrowDown:false };
+  window.addEventListener('keydown', e => {
+    if (e.code === 'ArrowUp' || e.code === 'ArrowDown') { keys[e.code] = true; e.preventDefault(); }
+    if (e.code === 'Space') { toggleRun(); e.preventDefault(); }
+    if (e.code === 'KeyA') { toggleAI(); }
+  });
+  window.addEventListener('keyup', e => {
+    if (e.code === 'ArrowUp' || e.code === 'ArrowDown') { keys[e.code] = false; e.preventDefault(); }
+  });
+
+  // Buttons & inputs
+  startBtn.addEventListener('click', () => { ensureAudio(); toggleRun(); });
+  resetBtn.addEventListener('click', () => { ensureAudio(); resetScores(); });
+  toggleAIbtn.addEventListener('click', () => toggleAI());
+  pointsInput.addEventListener('change', () => {
+    const v = parseInt(pointsInput.value,10);
+    if (!isNaN(v) && v >= 1) pointsToWin = v;
+    else { pointsToWin = 10; pointsInput.value = 10; pointsToWin = 10; }
+    updateStatus();
+    checkWin();
+  });
+  diffRadios.forEach(r => r.addEventListener('change', () => {
+    setDifficulty(r.value);
+    resetBall(true);
+    updateStatus();
+  }));
+
+  // Volume controls
+  paddleVolEl.addEventListener('input', () => {
+    paddleVolLabel.textContent = paddleVolEl.value + '%';
+    if (audioReady) {
+      paddleGain.gain.value = (parseInt(paddleVolEl.value,10) / 100);
+    } else {
+      ensureAudio(); // allow user gesture while adjusting slider
+    }
+  });
+  wallVolEl.addEventListener('input', () => {
+    wallVolLabel.textContent = wallVolEl.value + '%';
+    if (audioReady) {
+      wallGain.gain.value = (parseInt(wallVolEl.value,10) / 100);
+    } else {
+      ensureAudio();
+    }
+  });
+  masterVolEl.addEventListener('input', () => {
+    masterVolLabel.textContent = masterVolEl.value + '%';
+    if (audioReady) {
+      masterGain.gain.value = (parseInt(masterVolEl.value,10) / 100);
+    } else {
+      ensureAudio();
+    }
+  });
+
+  // Difficulty presets
+  function setDifficulty(name) {
+    if (name === 'easy') { aiMaxSpeed = 3.2; initialBallSpeed = 4.2; }
+    else if (name === 'medium') { aiMaxSpeed = 5.0; initialBallSpeed = 5.0; }
+    else if (name === 'hard') { aiMaxSpeed = 7.2; initialBallSpeed = 6.2; }
+    ball.speed = initialBallSpeed;
+    updateStatus();
+  }
+  setDifficulty('medium');
+
+  // Toggle AI
+  function toggleAI() { aiEnabled = !aiEnabled; updateStatus(); }
+
+  // Toggle Start/Pause
+  function toggleRun() {
+    if (gameOver) return;
+    isRunning = !isRunning;
+    startBtn.textContent = isRunning ? 'Pause' : 'Start';
+    if (isRunning) {
+      lastTime = performance.now();
+      requestAnimationFrame(loop);
+    } else {
+      draw();
+    }
+  }
+
+  // Reset scores
+  function resetScores() {
+    playerScore = 0; computerScore = 0; gameOver = false; winnerName = '';
+    updateScoreText(); updateStatus();
+    resetBall(true);
+  }
+
+  // Reset ball to center (pause optional). direction: -1 left, +1 right, or null random
+  function resetBall(pause=false, direction=null) {
+    ball.x = WIDTH/2; ball.y = HEIGHT/2; ball.speed = initialBallSpeed;
+    const dir = (direction === -1 ? -1 : (direction === 1 ? 1 : (Math.random()<0.5?-1:1)));
+    const angle = (Math.random()*Math.PI/3) - Math.PI/6; // -30..+30 deg
+    ball.vx = dir * ball.speed * Math.cos(angle); ball.vy = ball.speed * Math.sin(angle);
+    if (pause) { isRunning = false; startBtn.textContent = 'Start'; }
+    draw();
+  }
+
+  // Score & status updates
+  function updateScoreText() { scoreText.textContent = `Player: ${playerScore} — Computer: ${computerScore}`; }
+  function updateStatus() {
+    const diff = diffRadios.find(r => r.checked)?.value || 'medium';
+    statusText.textContent = `Difficulty: ${capitalize(diff)} • First to ${pointsToWin} wins • AI: ${aiEnabled ? 'On' : 'Off'}${gameOver ? ' • Game Over' : ''}`;
+  }
+  function capitalize(s){ return s.charAt(0).toUpperCase()+s.slice(1); }
+
+  // Collision helpers
+  function clamp(v,a,b){ return Math.max(a, Math.min(b, v)); }
+  function rectCircleColliding(rx,ry,rw,rh,cx,cy,cr){
+    const closestX = clamp(cx, rx, rx+rw);
+    const closestY = clamp(cy, ry, ry+rh);
+    const dx = cx - closestX; const dy = cy - closestY;
+    return (dx*dx + dy*dy) <= (cr*cr);
+  }
+
+  // Main loop
+  let lastTime = performance.now();
+  function loop(ts) {
+    if (!isRunning) return;
+    const dt = (ts - lastTime) / 16.6667; // ~60fps baseline
+    lastTime = ts;
+    update(dt);
+    draw();
+    if (isRunning) requestAnimationFrame(loop);
+  }
+
+  // Update game objects
+  function update(dt) {
+    // Player movement
+    if (keys.ArrowUp) player.dy = -paddleSpeed;
+    else if (keys.ArrowDown) player.dy = paddleSpeed;
+    else player.dy = 0;
+    player.y += player.dy * dt;
+    player.y = clamp(player.y, 8, HEIGHT - player.height - 8);
+
+    // Computer AI
+    if (aiEnabled) {
+      const targetY = ball.y - computer.height/2;
+      const diff = targetY - computer.y;
+      const maxStep = aiMaxSpeed * dt;
+      const diffLevel = diffRadios.find(r => r.checked)?.value || 'medium';
+      let error = 0;
+      if (diffLevel === 'easy') error = Math.sin(Date.now()/350) * 12;
+      else if (diffLevel === 'medium') error = Math.sin(Date.now()/700) * 6;
+      else error = Math.sin(Date.now()/1000) * 2;
+      computer.y += clamp(diff + error, -maxStep, maxStep);
+    }
+    computer.y = clamp(computer.y, 8, HEIGHT - computer.height - 8);
+
+    // Move ball
+    ball.x += ball.vx * dt; ball.y += ball.vy * dt;
+
+    // Top/bottom bounce
+    if (ball.y - ball.radius < 8) { ball.y = 8 + ball.radius; ball.vy = -ball.vy; playWallSound(); }
+    else if (ball.y + ball.radius > HEIGHT - 8) { ball.y = HEIGHT - 8 - ball.radius; ball.vy = -ball.vy; playWallSound(); }
+
+    // Paddle collisions
+    if (rectCircleColliding(player.x, player.y, player.width, player.height, ball.x, ball.y, ball.radius)) {
+      ball.x = player.x + player.width + ball.radius;
+      handlePaddleBounce(player);
+    }
+    if (rectCircleColliding(computer.x, computer.y, computer.width, computer.height, ball.x, ball.y, ball.radius)) {
+      ball.x = computer.x - ball.radius;
+      handlePaddleBounce(computer);
+    }
+
+    // Scoring
+    if (ball.x - ball.radius < 0) {
+      computerScore++; updateScoreText(); checkWin(); resetBall(true, 1);
+    } else if (ball.x + ball.radius > WIDTH) {
+      playerScore++; updateScoreText(); checkWin(); resetBall(true, -1);
+    }
+  }
+
+  function handlePaddleBounce(paddle) {
+    const relativeIntersectY = (ball.y - (paddle.y + paddle.height/2));
+    const normalized = relativeIntersectY / (paddle.height / 2); // -1..1
+    const maxBounce = Math.PI/3;
+    const bounceAngle = normalized * maxBounce;
+
+    ball.speed = Math.min(18, ball.speed + speedIncrease);
+    const dir = (paddle === player) ? 1 : -1;
+    ball.vx = dir * ball.speed * Math.cos(bounceAngle);
+    ball.vy = ball.speed * Math.sin(bounceAngle);
+    ball.vy += paddle.dy * 0.2;
+
+    // play paddle sound; pitch varies with hit position (normalized)
+    playPaddleSound(normalized);
+  }
+
+  // Win check
+  function checkWin() {
+    if (playerScore >= pointsToWin || computerScore >= pointsToWin) {
+      gameOver = true;
+      isRunning = false;
+      startBtn.textContent = 'Start';
+      winnerName = playerScore >= pointsToWin ? 'Player' : 'Computer';
+      updateStatus();
+      draw();
+    }
+  }
+
+  // Audio setup using Web Audio API
+  let audioCtx = null;
+  let audioReady = false;
+  let masterGain = null;
+  let paddleGain = null;
+  let wallGain = null;
+
+  function ensureAudio() {
+    if (audioReady) return;
+    try {
+      // Create context
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      // nodes
+      masterGain = audioCtx.createGain();
+      paddleGain = audioCtx.createGain();
+      wallGain = audioCtx.createGain();
+      // connect: paddleGain -> masterGain -> destination
+      paddleGain.connect(masterGain);
+      wallGain.connect(masterGain);
+      masterGain.connect(audioCtx.destination);
+
+      // initialize volumes from sliders
+      masterGain.gain.value = parseInt(masterVolEl.value,10) / 100;
+      paddleGain.gain.value = parseInt(paddleVolEl.value,10) / 100;
+      wallGain.gain.value = parseInt(wallVolEl.value,10) / 100;
+
+      audioReady = true;
+
+      // Resume context if suspended (some browsers require user gesture)
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    } catch (e) {
+      console.warn('Web Audio API not supported:', e);
+      audioReady = false;
+    }
+  }
+
+  // Play paddle sound (impact). normalizedHit (-1..1) used to vary pitch slightly.
+  function playPaddleSound(normalized = 0) {
+    if (!audioReady) return;
+    // short pluck-like sound using oscillator with quick exponential decay
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+
+    // vary frequency: center around 900Hz, +/- 300Hz depending on hit position
+    const freq = 900 + normalized * 300;
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(Math.max(300, freq), now);
+
+    // connect: osc -> g -> paddleGain
+    osc.connect(g);
+    g.connect(paddleGain);
+
+    // envelope: quick attack, very quick decay
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(1.0, now + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.09);
+
+    osc.start(now);
+    osc.stop(now + 0.11);
+  }
+
+  // Play wall/border hit sound (lower click)
+  function playWallSound() {
+    if (!audioReady) return;
+    const now = audioCtx.currentTime;
+    const osc = audioCtx.createOscillator();
+    const g = audioCtx.createGain();
+
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(240, now);
+
+    osc.connect(g);
+    g.connect(wallGain);
+
+    g.gain.setValueAtTime(0.0001, now);
+    g.gain.exponentialRampToValueAtTime(0.7, now + 0.002);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+
+    osc.start(now);
+    osc.stop(now + 0.13);
+  }
+
+  // Drawing
+  function draw() {
+    ctx.clearRect(0,0,WIDTH,HEIGHT);
+
+    // playground green
+    ctx.fillStyle = playgroundGreen;
+    ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    // center dashed line
+    ctx.strokeStyle = 'rgba(255,255,255,0.08)';
+    ctx.lineWidth = 4;
+    ctx.setLineDash([12, 18]);
+    ctx.beginPath();
+    ctx.moveTo(WIDTH/2, 10);
+    ctx.lineTo(WIDTH/2, HEIGHT - 10);
+    ctx.stroke();
+    ctx.setLineDash([]);
+
+    // paddles (beige)
+    drawRoundedRect(player.x, player.y, player.width, player.height, 6, paddleBeige);
+    drawRoundedRect(computer.x, computer.y, computer.width, computer.height, 6, paddleBeige);
+
+    // ball (white)
+    ctx.beginPath();
+    ctx.fillStyle = ballWhite;
+    ctx.shadowColor = 'rgba(255,255,255,0.25)';
+    ctx.shadowBlur = 10;
+    ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI*2);
+    ctx.fill();
+    ctx.shadowBlur = 0;
+
+    // small center score inside canvas
+    ctx.fillStyle = 'rgba(255,255,255,0.06)';
+    ctx.fillRect((WIDTH/2)-140, 12, 280, 36);
+    ctx.fillStyle = '#e6f0ff';
+    ctx.font = '18px system-ui, Arial';
+    ctx.textAlign = 'center';
+    ctx.fillText(`${playerScore} : ${computerScore}`, WIDTH/2, 38);
+
+    // paused overlay (non-game-over)
+    if (!isRunning && !gameOver) {
+      ctx.fillStyle = 'rgba(2,6,12,0.35)';
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = '22px system-ui, Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText('Press Space or Start to Play', WIDTH/2, HEIGHT/2 - 8);
+      ctx.font = '15px system-ui, Arial';
+      ctx.fillText('Use Up / Down arrows to move left paddle', WIDTH/2, HEIGHT/2 + 20);
+    }
+
+    // game over overlay
+    if (gameOver) {
+      ctx.fillStyle = 'rgba(0,0,0,0.55)';
+      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      ctx.fillStyle = '#ffd76b';
+      ctx.font = '34px system-ui, Arial';
+      ctx.textAlign = 'center';
+      ctx.fillText(`${winnerName} wins!`, WIDTH/2, HEIGHT/2 - 10);
+      ctx.font = '18px system-ui, Arial';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText('Press Reset Scores to play again', WIDTH/2, HEIGHT/2 + 22);
+    }
+  }
+
+  function drawRoundedRect(x,y,w,h,r,color){
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+    ctx.lineTo(x + r, y + h);
+    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  // Initialize (paused)
+  resetBall(true);
+  updateScoreText();
+  updateStatus();
+  draw();
+
+  // Update labels initially
+  paddleVolLabel.textContent = paddleVolEl.value + '%';
+  wallVolLabel.textContent = wallVolEl.value + '%';
+  masterVolLabel.textContent = masterVolEl.value + '%';
+  // Note: audio will be set up on first user gesture (Start click or adjusting volume)
+  </script>
+</body>
+</html>
